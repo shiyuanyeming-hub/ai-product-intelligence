@@ -10,3 +10,4 @@ __pycache__/
 .DS_Store
 .streamlit/secrets.toml
 ai_product_intelligence_briefing.md
+codex_claude_skill_radar.md

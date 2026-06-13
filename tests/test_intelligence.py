@@ -1,10 +1,16 @@
 import unittest
 
 from intelligence import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    PROVIDER_OPTIONS,
+    build_comparison_rows,
     build_prompt,
     describe_api_key,
     format_api_error_message,
     format_markdown_briefing,
+    get_provider_base_url,
+    get_provider_default_model,
     normalize_report,
     parse_intelligence_json,
     test_api_connection,
@@ -52,6 +58,8 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertEqual([company["name"] for company in report["companies"]], ["OpenAI", "Anthropic"])
         self.assertEqual(report["companies"][0]["updates"], [])
         self.assertEqual(report["companies"][1]["updates"][0]["confidence"], "high")
+        self.assertEqual(report["companies"][1]["updates"][0]["importance"], "high")
+        self.assertEqual(report["companies"][1]["updates"][0]["importance_score"], "5")
 
     def test_format_markdown_contains_three_layer_analysis(self):
         report = {
@@ -91,6 +99,8 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertIn("OpenAI", prompt)
         self.assertIn("Perplexity", prompt)
         self.assertIn("过去 7 天", prompt)
+        self.assertIn("importance_score", prompt)
+        self.assertIn("不可随机", prompt)
 
     def test_api_connection_uses_small_plain_response_without_search(self):
         class FakeOpenAI:
@@ -141,6 +151,46 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertTrue(result_with_factory["ok"])
         self.assertEqual(FakeOpenAI.kwargs["api_key"], "sk-test")
         self.assertEqual(FakeOpenAI.kwargs["base_url"], "https://example.com/v1")
+
+    def test_compatible_api_connection_uses_chat_completions(self):
+        class FakeChatCompletions:
+            def __init__(self):
+                self.kwargs = None
+
+            def create(self, **kwargs):
+                self.kwargs = kwargs
+
+                class Message:
+                    content = "pong"
+
+                class Choice:
+                    message = Message()
+
+                class Response:
+                    choices = [Choice()]
+
+                return Response()
+
+        class FakeChat:
+            def __init__(self):
+                self.completions = FakeChatCompletions()
+
+        class FakeClient:
+            def __init__(self):
+                self.chat = FakeChat()
+
+        client = FakeClient()
+
+        result = test_api_connection(
+            api_key="sk-test",
+            model="compatible-model",
+            provider="compatible",
+            client=client,
+        )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(client.chat.completions.kwargs["model"], "compatible-model")
+        self.assertNotIn("tools", client.chat.completions.kwargs)
 
     def test_api_connection_returns_friendly_error(self):
         class FakeResponses:
@@ -197,6 +247,68 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertFalse(description["has_whitespace"])
         self.assertEqual(description["last4"], "1234")
         self.assertNotIn("example-secret", str(description))
+
+    def test_build_comparison_rows_picks_highest_importance_update(self):
+        report = {
+            "companies": [
+                {
+                    "name": "OpenAI",
+                    "updates": [
+                        {
+                            "title": "小更新",
+                            "importance": "low",
+                            "importance_score": "1",
+                            "strategic_theme": "办公协作",
+                            "competitive_signal": "局部补强。",
+                            "why_now": "修补体验。",
+                        },
+                        {
+                            "title": "Agent 平台升级",
+                            "importance": "high",
+                            "importance_score": "5",
+                            "strategic_theme": "Agent",
+                            "competitive_signal": "向企业自动化市场施压。",
+                            "why_now": "抢占企业工作流入口。",
+                        },
+                    ],
+                },
+                {"name": "Anthropic", "updates": []},
+            ]
+        }
+
+        rows = build_comparison_rows(report)
+
+        self.assertEqual(rows[0]["company"], "OpenAI")
+        self.assertEqual(rows[0]["title"], "Agent 平台升级")
+        self.assertEqual(rows[0]["importance_score"], "5")
+        self.assertEqual(rows[1]["title"], "暂无高置信动态")
+
+    def test_provider_presets_cover_mainstream_ai_services(self):
+        expected_providers = {
+            "openai",
+            "deepseek",
+            "qwen",
+            "kimi",
+            "zhipu",
+            "openrouter",
+            "openrouter_claude",
+            "openrouter_gemini",
+            "compatible",
+        }
+
+        self.assertTrue(expected_providers.issubset(PROVIDER_OPTIONS))
+        for provider_key in expected_providers:
+            config = PROVIDER_OPTIONS[provider_key]
+            self.assertIn("label", config)
+            self.assertIn("base_url", config)
+            self.assertIn("models", config)
+            self.assertGreaterEqual(len(config["models"]), 1)
+
+    def test_provider_helpers_fallback_to_openai_defaults(self):
+        self.assertEqual(get_provider_base_url("missing-provider"), DEFAULT_BASE_URL)
+        self.assertEqual(get_provider_default_model("missing-provider"), DEFAULT_MODEL)
+        self.assertEqual(get_provider_base_url("deepseek"), "https://api.deepseek.com/v1")
+        self.assertEqual(get_provider_default_model("deepseek"), "deepseek-chat")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,98 @@ DEFAULT_COMPANIES = [
 
 DEFAULT_MODEL = "gpt-4.1"
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
+DEFAULT_PROVIDER = "openai"
+CUSTOM_MODEL_OPTION = "自定义模型"
+PROVIDER_OPTIONS = {
+    "openai": {
+        "label": "OpenAI 官方",
+        "base_url": DEFAULT_BASE_URL,
+        "default_model": DEFAULT_MODEL,
+        "models": ["gpt-4.1", "gpt-4o", "gpt-4o-mini", "o4-mini", CUSTOM_MODEL_OPTION],
+        "supports_web_search": True,
+        "note": "支持 Responses API 和内置 web search，适合产品情报主功能。",
+    },
+    "deepseek": {
+        "label": "DeepSeek",
+        "base_url": "https://api.deepseek.com/v1",
+        "default_model": "deepseek-chat",
+        "models": ["deepseek-chat", "deepseek-reasoner", CUSTOM_MODEL_OPTION],
+        "supports_web_search": False,
+        "note": "OpenAI-compatible 接口；是否联网取决于服务商能力。",
+    },
+    "qwen": {
+        "label": "通义千问 Qwen",
+        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "default_model": "qwen-plus",
+        "models": ["qwen-plus", "qwen-max", "qwen-turbo", CUSTOM_MODEL_OPTION],
+        "supports_web_search": False,
+        "note": "使用 DashScope 兼容模式，适合国内可访问环境。",
+    },
+    "kimi": {
+        "label": "Moonshot Kimi",
+        "base_url": "https://api.moonshot.cn/v1",
+        "default_model": "moonshot-v1-32k",
+        "models": ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k", CUSTOM_MODEL_OPTION],
+        "supports_web_search": False,
+        "note": "OpenAI-compatible 接口，长上下文场景可按账号权限选择模型。",
+    },
+    "zhipu": {
+        "label": "智谱 GLM",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "default_model": "glm-4-flash",
+        "models": ["glm-4-flash", "glm-4-plus", CUSTOM_MODEL_OPTION],
+        "supports_web_search": False,
+        "note": "OpenAI-compatible 接口，适合 GLM 系模型用户。",
+    },
+    "openrouter": {
+        "label": "OpenRouter 多模型",
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "openai/gpt-4o-mini",
+        "models": [
+            "openai/gpt-4o-mini",
+            "anthropic/claude-sonnet-4-6",
+            "google/gemini-2.0-flash-001",
+            "deepseek/deepseek-chat",
+            CUSTOM_MODEL_OPTION,
+        ],
+        "supports_web_search": False,
+        "note": "通过 OpenRouter 选择多家模型，适合同时测试 Claude/Gemini/开源模型。",
+    },
+    "openrouter_claude": {
+        "label": "Claude（OpenRouter）",
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "anthropic/claude-sonnet-4-6",
+        "models": [
+            "anthropic/claude-sonnet-4-6",
+            "anthropic/claude-opus-4-8",
+            "anthropic/claude-haiku-4-5",
+            "anthropic/claude-3.7-sonnet",
+            CUSTOM_MODEL_OPTION,
+        ],
+        "supports_web_search": False,
+        "note": "Claude 走 OpenAI-compatible 聚合接口；模型名以你的 OpenRouter 账号可用列表为准。",
+    },
+    "openrouter_gemini": {
+        "label": "Gemini（OpenRouter）",
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "google/gemini-2.0-flash-001",
+        "models": [
+            "google/gemini-2.0-flash-001",
+            "google/gemini-pro-1.5",
+            CUSTOM_MODEL_OPTION,
+        ],
+        "supports_web_search": False,
+        "note": "Gemini 走 OpenAI-compatible 聚合接口；可用模型以平台实际权限为准。",
+    },
+    "compatible": {
+        "label": "自定义兼容 API",
+        "base_url": DEFAULT_BASE_URL,
+        "default_model": DEFAULT_MODEL,
+        "models": [DEFAULT_MODEL, CUSTOM_MODEL_OPTION],
+        "supports_web_search": False,
+        "note": "填入任意 OpenAI-compatible 服务商提供的 /v1 地址和模型名。",
+    },
+}
 SEARCH_CONTEXT_SIZES = ("low", "medium", "high")
 
 
@@ -27,14 +119,20 @@ def build_prompt(
     *,
     days: int = 7,
     max_updates_per_company: int = 3,
+    supports_web_search: bool = True,
     today: date | None = None,
 ) -> str:
     """Build the product intelligence prompt sent to the model."""
     current_date = today or date.today()
     company_lines = "\n".join(f"- {company}" for company in companies)
+    search_instruction = (
+        f"请使用 web search 搜索以下公司在过去 {days} 天内的产品更新、官方博客、发布说明、重要产品动态或可信媒体报道。"
+        if supports_web_search
+        else f"当前 API 未提供内置 web search。请只基于模型可可靠访问的信息生成分析；如果无法确认过去 {days} 天内的动态，请返回空 updates 数组，不要编造。"
+    )
 
     return f"""
-你是一个面向 AI 产品经理的产品情报分析师。请使用 web search 搜索以下公司在过去 {days} 天内的产品更新、官方博客、发布说明、重要产品动态或可信媒体报道。
+你是一个面向 AI 产品经理的产品情报分析师。{search_instruction}
 
 今天日期：{current_date.isoformat()}
 追踪公司：
@@ -48,6 +146,8 @@ def build_prompt(
 5. 如果某家公司没有可靠动态，返回空 updates 数组。
 6. 不要编造来源链接；找不到可核验来源时 source_url 留空并把 confidence 设为 low。
 7. 全部内容使用简体中文。
+8. 重要度必须由你根据影响力判断，不可随机或固定。请综合：用户可见影响、战略相关性、竞品压力、市场信号强度、来源可信度。importance_score 使用 1-5 分，importance 使用 high | medium | low。
+9. strategic_theme 用 2-8 个汉字概括该动作瞄准的产品/市场方向，例如 Agent、搜索、设计工具、办公协作、企业市场、开发者生态。
 
 请严格只输出 JSON，不要 Markdown，不要解释。JSON 结构如下：
 {{
@@ -69,6 +169,10 @@ def build_prompt(
           "what_happened": "发生了什么：一句话事实描述",
           "why_now": "为什么现在做：战略意图推测",
           "competitive_signal": "对竞品意味着什么：竞争信号解读",
+          "importance": "high | medium | low",
+          "importance_score": 1,
+          "importance_reason": "为什么这个重要度成立",
+          "strategic_theme": "产品/市场方向",
           "confidence": "high | medium | low"
         }}
       ]
@@ -84,12 +188,13 @@ def generate_intelligence(
     companies: list[str],
     model: str = DEFAULT_MODEL,
     base_url: str = DEFAULT_BASE_URL,
+    provider: str = DEFAULT_PROVIDER,
     days: int = 7,
     search_context_size: str = "medium",
 ) -> dict[str, Any]:
-    """Generate a normalized intelligence report with the OpenAI Responses API."""
+    """Generate a normalized intelligence report with the selected API provider."""
     if not api_key:
-        raise ValueError("Missing OpenAI API key.")
+        raise ValueError("Missing API key.")
     if not companies:
         raise ValueError("Select at least one company.")
     if search_context_size not in SEARCH_CONTEXT_SIZES:
@@ -100,26 +205,38 @@ def generate_intelligence(
     except ImportError as exc:
         raise RuntimeError("请先安装依赖：pip install -r requirements.txt") from exc
 
+    provider = _normalize_provider(provider)
     client = OpenAI(api_key=api_key, base_url=_normalize_base_url(base_url))
-    prompt = build_prompt(companies, days=days)
+    prompt = build_prompt(
+        companies,
+        days=days,
+        supports_web_search=PROVIDER_OPTIONS[provider]["supports_web_search"],
+    )
 
-    try:
-        response = _create_response(
+    if provider == "openai":
+        try:
+            response = _create_response(
+                client=client,
+                model=model,
+                prompt=prompt,
+                search_context_size=search_context_size,
+                tool_type="web_search",
+            )
+        except Exception as exc:
+            if "web_search" not in str(exc):
+                raise
+            response = _create_response(
+                client=client,
+                model=model,
+                prompt=prompt,
+                search_context_size=search_context_size,
+                tool_type="web_search_preview",
+            )
+    else:
+        response = _create_chat_completion(
             client=client,
             model=model,
             prompt=prompt,
-            search_context_size=search_context_size,
-            tool_type="web_search",
-        )
-    except Exception as exc:
-        if "web_search" not in str(exc):
-            raise
-        response = _create_response(
-            client=client,
-            model=model,
-            prompt=prompt,
-            search_context_size=search_context_size,
-            tool_type="web_search_preview",
         )
 
     output_text = _extract_output_text(response)
@@ -132,6 +249,7 @@ def test_api_connection(
     api_key: str,
     model: str = DEFAULT_MODEL,
     base_url: str = DEFAULT_BASE_URL,
+    provider: str = DEFAULT_PROVIDER,
     client: Any | None = None,
     client_factory: Any | None = None,
 ) -> dict[str, Any]:
@@ -141,28 +259,40 @@ def test_api_connection(
         return {
             "ok": False,
             "model": model,
-            "message": "请先输入 OpenAI API Key。",
+            "message": "请先输入 API Key。",
         }
 
+    provider = _normalize_provider(provider)
+
     if client is None:
-        try:
-            from openai import OpenAI
-        except ImportError as exc:
-            return {
-                "ok": False,
-                "model": model,
-                "message": "请先安装依赖：pip install -r requirements.txt",
-                "error": str(exc),
-            }
-        client_factory = client_factory or OpenAI
+        if client_factory is None:
+            try:
+                from openai import OpenAI
+            except ImportError as exc:
+                return {
+                    "ok": False,
+                    "model": model,
+                    "message": "请先安装依赖：pip install -r requirements.txt",
+                    "error": str(exc),
+                }
+            client_factory = OpenAI
         client = client_factory(api_key=api_key, base_url=_normalize_base_url(base_url))
 
     try:
-        response = client.responses.create(
-            model=model,
-            input="Reply with only the word pong.",
-            max_output_tokens=16,
-        )
+        if provider == "openai":
+            response = client.responses.create(
+                model=model,
+                input="Reply with only the word pong.",
+                max_output_tokens=16,
+            )
+        else:
+            response = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "user", "content": "Reply with only the word pong."}
+                ],
+                max_tokens=16,
+            )
         output_text = _extract_output_text(response).strip()
     except Exception as exc:
         friendly_message = _friendly_api_error_message(exc)
@@ -184,9 +314,33 @@ def test_api_connection(
         "ok": True,
         "model": model,
         "base_url": _normalize_base_url(base_url),
+        "provider": provider,
         "message": f"API 连接成功，模型 {model} 可用。",
         "output_text": output_text,
     }
+
+
+def _normalize_provider(provider: str) -> str:
+    return provider if provider in PROVIDER_OPTIONS else DEFAULT_PROVIDER
+
+
+def get_provider_base_url(provider: str) -> str:
+    """Return the default base URL for a configured provider."""
+    provider = _normalize_provider(provider)
+    return str(PROVIDER_OPTIONS[provider].get("base_url") or DEFAULT_BASE_URL)
+
+
+def get_provider_default_model(provider: str) -> str:
+    """Return the default model for a configured provider."""
+    provider = _normalize_provider(provider)
+    return str(PROVIDER_OPTIONS[provider].get("default_model") or DEFAULT_MODEL)
+
+
+def get_provider_models(provider: str) -> list[str]:
+    """Return selectable model presets for a configured provider."""
+    provider = _normalize_provider(provider)
+    models = PROVIDER_OPTIONS[provider].get("models") or [get_provider_default_model(provider)]
+    return [str(model) for model in models]
 
 
 def _normalize_base_url(base_url: str) -> str:
@@ -223,7 +377,7 @@ def format_api_error_message(error: Any) -> str:
     lowered = raw_error.lower()
 
     if "invalidapikey" in lowered or "invalid api-key" in lowered or "401" in lowered:
-        return "API Key 无效：请检查是否复制完整、是否使用 OpenAI Platform 的 API Key；如果刚改过 .env，请重启应用后再试。"
+        return "API Key 无效：请检查是否复制完整、是否选对 API 服务商和 Base URL、以及该 Key 是否有当前模型权限。"
 
     if "model_not_found" in lowered or "does not exist" in lowered:
         return "模型不可用：请检查模型名称是否正确，或换成你账号有权限使用的模型。"
@@ -264,6 +418,26 @@ def _create_response(
     )
 
 
+def _create_chat_completion(
+    *,
+    client: Any,
+    model: str,
+    prompt: str,
+) -> Any:
+    return client.chat.completions.create(
+        model=model,
+        messages=[
+            {
+                "role": "system",
+                "content": "你是严谨的 AI 产品情报分析师，只输出可解析 JSON。",
+            },
+            {"role": "user", "content": prompt},
+        ],
+        response_format={"type": "json_object"},
+        max_tokens=7000,
+    )
+
+
 def _extract_output_text(response: Any) -> str:
     output_text = getattr(response, "output_text", None)
     if output_text:
@@ -275,7 +449,17 @@ def _extract_output_text(response: Any) -> str:
             text = getattr(content, "text", None)
             if text:
                 fragments.append(str(text))
-    return "\n".join(fragments)
+    if fragments:
+        return "\n".join(fragments)
+
+    choices = getattr(response, "choices", []) or []
+    if choices:
+        message = getattr(choices[0], "message", None)
+        content = getattr(message, "content", None)
+        if content:
+            return str(content)
+
+    return ""
 
 
 def parse_intelligence_json(raw_text: str) -> dict[str, Any]:
@@ -351,6 +535,15 @@ def _normalize_update(update: dict[str, Any]) -> dict[str, str]:
     if confidence not in {"high", "medium", "low"}:
         confidence = "medium"
 
+    importance = _clean_text(update.get("importance")).lower() or confidence
+    if importance not in {"high", "medium", "low"}:
+        importance = confidence
+
+    importance_score = _clean_text(update.get("importance_score"))
+    if not importance_score:
+        importance_score = {"high": "5", "medium": "3", "low": "1"}.get(importance, "3")
+    importance_score = _clamp_score(importance_score)
+
     return {
         "title": _clean_text(update.get("title")) or "未命名动态",
         "date": _clean_text(update.get("date")) or "unknown",
@@ -359,8 +552,20 @@ def _normalize_update(update: dict[str, Any]) -> dict[str, str]:
         "what_happened": _clean_text(update.get("what_happened")),
         "why_now": _clean_text(update.get("why_now")),
         "competitive_signal": _clean_text(update.get("competitive_signal")),
+        "importance": importance,
+        "importance_score": importance_score,
+        "importance_reason": _clean_text(update.get("importance_reason")),
+        "strategic_theme": _clean_text(update.get("strategic_theme")) or "未分类",
         "confidence": confidence,
     }
+
+
+def _clamp_score(value: str) -> str:
+    try:
+        score = int(float(value))
+    except (TypeError, ValueError):
+        return "3"
+    return str(min(5, max(1, score)))
 
 
 def _clean_text(value: Any) -> str:
@@ -403,6 +608,7 @@ def format_markdown_briefing(report: dict[str, Any]) -> str:
                     "",
                     f"- 日期：{update.get('date', 'unknown')}",
                     f"- 来源：{source}",
+                    f"- 重要度：{update.get('importance', 'medium')} ({update.get('importance_score', '3')}/5)",
                     f"- 置信度：{update.get('confidence', 'medium')}",
                     f"- 发生了什么：{update.get('what_happened', '')}",
                     f"- 为什么现在做：{update.get('why_now', '')}",
@@ -412,3 +618,41 @@ def format_markdown_briefing(report: dict[str, Any]) -> str:
             )
 
     return "\n".join(lines).strip() + "\n"
+
+
+def build_comparison_rows(report: dict[str, Any]) -> list[dict[str, str]]:
+    """Build one comparison row per company using its highest-impact update."""
+    rows: list[dict[str, str]] = []
+    for company in report.get("companies", []):
+        name = _clean_text(company.get("name")) or "Unknown"
+        updates = company.get("updates", []) or []
+        if not updates:
+            rows.append(
+                {
+                    "company": name,
+                    "title": "暂无高置信动态",
+                    "importance": "low",
+                    "importance_score": "0",
+                    "strategic_theme": "无",
+                    "why_now": "过去 7 天没有可核验动作。",
+                    "competitive_signal": "暂无明显竞争信号。",
+                }
+            )
+            continue
+
+        top_update = max(
+            updates,
+            key=lambda update: int(_clamp_score(_clean_text(update.get("importance_score")) or "3")),
+        )
+        rows.append(
+            {
+                "company": name,
+                "title": _clean_text(top_update.get("title")) or "未命名动态",
+                "importance": _clean_text(top_update.get("importance")) or "medium",
+                "importance_score": _clamp_score(_clean_text(top_update.get("importance_score")) or "3"),
+                "strategic_theme": _clean_text(top_update.get("strategic_theme")) or "未分类",
+                "why_now": _clean_text(top_update.get("why_now")),
+                "competitive_signal": _clean_text(top_update.get("competitive_signal")),
+            }
+        )
+    return rows
