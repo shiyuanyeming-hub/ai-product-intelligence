@@ -55,9 +55,12 @@ cp .env.example .env
 ```env
 OPENAI_API_KEY=sk-your-api-key
 OPENAI_MODEL=gpt-4.1
+OPENAI_BASE_URL=https://api.openai.com/v1
 ```
 
 方式二：启动应用后，直接在侧边栏的密码输入框中粘贴 API Key。
+
+如果你使用的是 OpenAI API 中转或代理服务，请把侧边栏里的 `Base URL` 改成服务商提供的 `/v1` 地址；官方 OpenAI Key 保持默认 `https://api.openai.com/v1` 即可。
 
 5. 启动 Streamlit。
 

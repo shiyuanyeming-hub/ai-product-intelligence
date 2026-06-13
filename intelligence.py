@@ -18,6 +18,7 @@ DEFAULT_COMPANIES = [
 ]
 
 DEFAULT_MODEL = "gpt-4.1"
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 SEARCH_CONTEXT_SIZES = ("low", "medium", "high")
 
 
@@ -82,6 +83,7 @@ def generate_intelligence(
     api_key: str,
     companies: list[str],
     model: str = DEFAULT_MODEL,
+    base_url: str = DEFAULT_BASE_URL,
     days: int = 7,
     search_context_size: str = "medium",
 ) -> dict[str, Any]:
@@ -98,7 +100,7 @@ def generate_intelligence(
     except ImportError as exc:
         raise RuntimeError("请先安装依赖：pip install -r requirements.txt") from exc
 
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(api_key=api_key, base_url=_normalize_base_url(base_url))
     prompt = build_prompt(companies, days=days)
 
     try:
@@ -129,7 +131,9 @@ def test_api_connection(
     *,
     api_key: str,
     model: str = DEFAULT_MODEL,
+    base_url: str = DEFAULT_BASE_URL,
     client: Any | None = None,
+    client_factory: Any | None = None,
 ) -> dict[str, Any]:
     """Run a tiny API request to verify the key and model without web search."""
     api_key = (api_key or "").strip()
@@ -150,7 +154,8 @@ def test_api_connection(
                 "message": "请先安装依赖：pip install -r requirements.txt",
                 "error": str(exc),
             }
-        client = OpenAI(api_key=api_key)
+        client_factory = client_factory or OpenAI
+        client = client_factory(api_key=api_key, base_url=_normalize_base_url(base_url))
 
     try:
         response = client.responses.create(
@@ -178,9 +183,15 @@ def test_api_connection(
     return {
         "ok": True,
         "model": model,
+        "base_url": _normalize_base_url(base_url),
         "message": f"API 连接成功，模型 {model} 可用。",
         "output_text": output_text,
     }
+
+
+def _normalize_base_url(base_url: str) -> str:
+    cleaned = (base_url or DEFAULT_BASE_URL).strip().rstrip("/")
+    return cleaned or DEFAULT_BASE_URL
 
 
 def describe_api_key(api_key: str) -> dict[str, Any]:

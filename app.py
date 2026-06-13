@@ -8,6 +8,7 @@ import streamlit.components.v1 as components
 from dotenv import dotenv_values
 
 from intelligence import (
+    DEFAULT_BASE_URL,
     DEFAULT_COMPANIES,
     DEFAULT_MODEL,
     describe_api_key,
@@ -66,6 +67,21 @@ def inject_css() -> None:
 
         [data-testid="stHeader"] {
             background: rgba(15, 15, 15, 0.92);
+        }
+
+        [data-testid="stToolbar"],
+        [data-testid="stDecoration"],
+        [data-testid="stStatusWidget"],
+        .stDeployButton,
+        #MainMenu {
+            display: none !important;
+            visibility: hidden !important;
+        }
+
+        header,
+        [data-testid="stHeader"] {
+            background: transparent !important;
+            height: 0 !important;
         }
 
         h1, h2, h3, p, label, span {
@@ -498,6 +514,20 @@ def inject_css() -> None:
             border-radius: 6px;
         }
 
+        [data-baseweb="input"] > div,
+        [data-baseweb="textarea"] > div,
+        [data-baseweb="select"] > div,
+        [data-baseweb="select"] [role="combobox"] {
+            background: rgba(8, 15, 26, 0.96) !important;
+            color: #effcff !important;
+            border-color: rgba(103, 232, 249, 0.22) !important;
+        }
+
+        [data-testid="stTextInput"] div,
+        [data-testid="stTextArea"] div {
+            background-color: transparent !important;
+        }
+
         [data-testid="stSidebar"] input,
         [data-testid="stSidebar"] textarea {
             background-color: transparent !important;
@@ -528,6 +558,11 @@ def inject_css() -> None:
 
         [data-baseweb="select"] > div {
             background: rgba(8, 15, 26, 0.96) !important;
+            color: #effcff !important;
+        }
+
+        [data-baseweb="select"] span,
+        [data-baseweb="select"] div {
             color: #effcff !important;
         }
 
@@ -673,6 +708,7 @@ inject_css()
 env_file_values = dotenv_values(".env")
 env_api_key = (env_file_values.get("OPENAI_API_KEY") or "").strip()
 env_model = env_file_values.get("OPENAI_MODEL") or DEFAULT_MODEL
+env_base_url = env_file_values.get("OPENAI_BASE_URL") or DEFAULT_BASE_URL
 
 with st.sidebar:
     st.markdown(
@@ -715,6 +751,11 @@ with st.sidebar:
         height=88,
     )
     model = st.text_input("模型", value=env_model)
+    base_url = st.text_input(
+        "Base URL",
+        value=env_base_url,
+        help="官方 OpenAI 保持默认；如果你用的是中转或代理，填服务商提供的 /v1 地址。",
+    )
     search_context_size = st.selectbox(
         "搜索深度",
         options=["low", "medium", "high"],
@@ -728,6 +769,7 @@ selected_companies = selected_defaults + parse_custom_companies(custom_companies
 selected_companies = list(dict.fromkeys(selected_companies))
 api_key = api_key_input.strip() or env_api_key
 active_model = model.strip() or DEFAULT_MODEL
+active_base_url = base_url.strip() or DEFAULT_BASE_URL
 key_description = describe_api_key(api_key)
 
 with st.sidebar:
@@ -761,6 +803,7 @@ if test_api_clicked:
             st.session_state.api_test_result = test_api_connection(
                 api_key=api_key,
                 model=active_model,
+                base_url=active_base_url,
             )
 
 api_test_result = st.session_state.get("api_test_result")
@@ -819,6 +862,7 @@ if generate_clicked:
                     api_key=api_key,
                     companies=selected_companies,
                     model=active_model,
+                    base_url=active_base_url,
                     search_context_size=search_context_size,
                 )
             except Exception as exc:

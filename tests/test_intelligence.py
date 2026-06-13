@@ -93,6 +93,13 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertIn("过去 7 天", prompt)
 
     def test_api_connection_uses_small_plain_response_without_search(self):
+        class FakeOpenAI:
+            kwargs = None
+
+            def __init__(self, **kwargs):
+                FakeOpenAI.kwargs = kwargs
+                self.responses = FakeResponses()
+
         class FakeResponses:
             def __init__(self):
                 self.kwargs = None
@@ -123,6 +130,17 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertEqual(client.responses.kwargs["model"], "gpt-test")
         self.assertNotIn("tools", client.responses.kwargs)
         self.assertLessEqual(client.responses.kwargs["max_output_tokens"], 32)
+
+        result_with_factory = test_api_connection(
+            api_key="sk-test",
+            model="gpt-test",
+            base_url="https://example.com/v1",
+            client_factory=FakeOpenAI,
+        )
+
+        self.assertTrue(result_with_factory["ok"])
+        self.assertEqual(FakeOpenAI.kwargs["api_key"], "sk-test")
+        self.assertEqual(FakeOpenAI.kwargs["base_url"], "https://example.com/v1")
 
     def test_api_connection_returns_friendly_error(self):
         class FakeResponses:
