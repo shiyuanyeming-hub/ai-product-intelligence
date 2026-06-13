@@ -5,6 +5,7 @@ from intelligence import (
     format_markdown_briefing,
     normalize_report,
     parse_intelligence_json,
+    test_api_connection,
 )
 
 
@@ -88,6 +89,55 @@ class IntelligenceHelpersTest(unittest.TestCase):
         self.assertIn("OpenAI", prompt)
         self.assertIn("Perplexity", prompt)
         self.assertIn("过去 7 天", prompt)
+
+    def test_api_connection_uses_small_plain_response_without_search(self):
+        class FakeResponses:
+            def __init__(self):
+                self.kwargs = None
+
+            def create(self, **kwargs):
+                self.kwargs = kwargs
+
+                class Response:
+                    output_text = "pong"
+
+                return Response()
+
+        class FakeClient:
+            def __init__(self):
+                self.responses = FakeResponses()
+
+        client = FakeClient()
+
+        result = test_api_connection(
+            api_key="sk-test",
+            model="gpt-test",
+            client=client,
+        )
+
+        self.assertTrue(result["ok"])
+        self.assertIn("连接成功", result["message"])
+        self.assertEqual(result["model"], "gpt-test")
+        self.assertEqual(client.responses.kwargs["model"], "gpt-test")
+        self.assertNotIn("tools", client.responses.kwargs)
+        self.assertLessEqual(client.responses.kwargs["max_output_tokens"], 32)
+
+    def test_api_connection_returns_friendly_error(self):
+        class FakeResponses:
+            def create(self, **kwargs):
+                raise RuntimeError("invalid api key")
+
+        class FakeClient:
+            responses = FakeResponses()
+
+        result = test_api_connection(
+            api_key="sk-test",
+            model="gpt-test",
+            client=FakeClient(),
+        )
+
+        self.assertFalse(result["ok"])
+        self.assertIn("invalid api key", result["message"])
 
 
 if __name__ == "__main__":

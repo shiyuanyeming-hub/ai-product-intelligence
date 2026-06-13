@@ -125,6 +125,62 @@ def generate_intelligence(
     return normalize_report(payload, selected_companies=companies)
 
 
+def test_api_connection(
+    *,
+    api_key: str,
+    model: str = DEFAULT_MODEL,
+    client: Any | None = None,
+) -> dict[str, Any]:
+    """Run a tiny API request to verify the key and model without web search."""
+    if not api_key:
+        return {
+            "ok": False,
+            "model": model,
+            "message": "请先输入 OpenAI API Key。",
+        }
+
+    if client is None:
+        try:
+            from openai import OpenAI
+        except ImportError as exc:
+            return {
+                "ok": False,
+                "model": model,
+                "message": "请先安装依赖：pip install -r requirements.txt",
+                "error": str(exc),
+            }
+        client = OpenAI(api_key=api_key)
+
+    try:
+        response = client.responses.create(
+            model=model,
+            input="Reply with only the word pong.",
+            max_output_tokens=16,
+        )
+        output_text = _extract_output_text(response).strip()
+    except Exception as exc:
+        return {
+            "ok": False,
+            "model": model,
+            "message": f"API 连接失败：{exc}",
+            "error": str(exc),
+        }
+
+    if not output_text:
+        return {
+            "ok": False,
+            "model": model,
+            "message": "API 有响应，但没有返回文本，请检查模型是否支持 Responses API。",
+        }
+
+    return {
+        "ok": True,
+        "model": model,
+        "message": f"API 连接成功，模型 {model} 可用。",
+        "output_text": output_text,
+    }
+
+
 def _create_response(
     *,
     client: Any,

@@ -13,6 +13,7 @@ from intelligence import (
     DEFAULT_MODEL,
     format_markdown_briefing,
     generate_intelligence,
+    test_api_connection,
 )
 
 
@@ -551,11 +552,29 @@ with st.sidebar:
         index=1,
         format_func={"low": "低：更快", "medium": "中：均衡", "high": "高：更细"}.get,
     )
+    test_api_clicked = st.button("测试 API 连接", use_container_width=True)
     generate_clicked = st.button("生成今日情报", type="primary", use_container_width=True)
 
 selected_companies = selected_defaults + parse_custom_companies(custom_companies)
 selected_companies = list(dict.fromkeys(selected_companies))
 api_key = api_key_input.strip() or env_api_key
+active_model = model.strip() or DEFAULT_MODEL
+
+if test_api_clicked:
+    with st.sidebar:
+        with st.spinner("正在测试 API 连接..."):
+            st.session_state.api_test_result = test_api_connection(
+                api_key=api_key,
+                model=active_model,
+            )
+
+api_test_result = st.session_state.get("api_test_result")
+if api_test_result:
+    with st.sidebar:
+        if api_test_result.get("ok"):
+            st.success(api_test_result.get("message", "API 连接成功。"))
+        else:
+            st.error(api_test_result.get("message", "API 连接失败。"))
 
 st.markdown(
     f"""
@@ -593,7 +612,7 @@ if generate_clicked:
                 st.session_state.report = generate_intelligence(
                     api_key=api_key,
                     companies=selected_companies,
-                    model=model.strip() or DEFAULT_MODEL,
+                    model=active_model,
                     search_context_size=search_context_size,
                 )
             except Exception as exc:

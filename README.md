@@ -17,6 +17,7 @@
 - 默认追踪 OpenAI、Anthropic、Google DeepMind、Figma、Notion AI、Perplexity。
 - 支持在侧边栏添加其他公司。
 - 支持在侧边栏输入 OpenAI API Key，也支持从 `.env` 读取。
+- 支持一键测试 API 连接，用低成本短请求确认 API Key 和模型是否可用。
 - 点击「生成今日情报」后，调用 OpenAI Responses API 并开启 web search。
 - 自动搜索过去 7 天的产品更新、官方博客、发布说明和重要动态。
 - 每条动态输出三层分析：
