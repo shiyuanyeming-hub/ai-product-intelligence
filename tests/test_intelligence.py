@@ -2,6 +2,7 @@ import unittest
 
 from intelligence import (
     build_prompt,
+    format_api_error_message,
     format_markdown_briefing,
     normalize_report,
     parse_intelligence_json,
@@ -138,6 +139,34 @@ class IntelligenceHelpersTest(unittest.TestCase):
 
         self.assertFalse(result["ok"])
         self.assertIn("invalid api key", result["message"])
+
+    def test_api_connection_hides_raw_invalid_key_details(self):
+        class FakeResponses:
+            def create(self, **kwargs):
+                raise RuntimeError(
+                    "Error code: 401 - {'code': 'InvalidApiKey', "
+                    "'message': 'Invalid API-key provided.', "
+                    "'request_id': 'req_123'}"
+                )
+
+        class FakeClient:
+            responses = FakeResponses()
+
+        result = test_api_connection(
+            api_key="sk-test",
+            model="gpt-test",
+            client=FakeClient(),
+        )
+
+        self.assertFalse(result["ok"])
+        self.assertIn("API Key 无效", result["message"])
+        self.assertNotIn("request_id", result["message"])
+        self.assertNotIn("req_123", result["message"])
+
+    def test_friendly_api_error_is_not_wrapped_twice(self):
+        message = "API Key 无效：请检查是否复制完整。"
+
+        self.assertEqual(format_api_error_message(message), message)
 
 
 if __name__ == "__main__":

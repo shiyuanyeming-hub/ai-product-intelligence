@@ -11,6 +11,7 @@ from dotenv import dotenv_values, load_dotenv
 from intelligence import (
     DEFAULT_COMPANIES,
     DEFAULT_MODEL,
+    format_api_error_message,
     format_markdown_briefing,
     generate_intelligence,
     test_api_connection,
@@ -40,7 +41,11 @@ def inject_css() -> None:
         }
 
         .stApp {
-            background: #0f0f0f;
+            background:
+                linear-gradient(rgba(103, 232, 249, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(103, 232, 249, 0.025) 1px, transparent 1px),
+                #0b0f14;
+            background-size: 42px 42px;
             color: #f7f7f7;
         }
 
@@ -51,8 +56,10 @@ def inject_css() -> None:
         }
 
         [data-testid="stSidebar"] {
-            background: #101010;
-            border-right: 1px solid rgba(255, 255, 255, 0.12);
+            background:
+                linear-gradient(180deg, rgba(25, 35, 52, 0.92), rgba(9, 12, 18, 0.98)),
+                #0b0f14;
+            border-right: 1px solid rgba(103, 232, 249, 0.18);
         }
 
         [data-testid="stSidebar"] > div:first-child {
@@ -67,6 +74,90 @@ def inject_css() -> None:
             color: #f7f7f7;
         }
 
+        .sidebar-brand {
+            border: 1px solid rgba(103, 232, 249, 0.22);
+            border-radius: 8px;
+            background:
+                linear-gradient(135deg, rgba(103, 232, 249, 0.10), rgba(124, 247, 202, 0.04)),
+                rgba(255, 255, 255, 0.025);
+            padding: 0.85rem 0.9rem;
+            margin: 0 0 1rem;
+        }
+
+        .sidebar-brand-kicker {
+            color: #67e8f9;
+            font-size: 0.72rem;
+            font-weight: 850;
+            margin-bottom: 0.25rem;
+        }
+
+        .sidebar-brand-title {
+            color: #ffffff;
+            font-size: 1.18rem;
+            font-weight: 850;
+            line-height: 1.25;
+        }
+
+        .sidebar-brand-copy {
+            color: #a8b7c7;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            margin-top: 0.4rem;
+        }
+
+        .sidebar-mini-status {
+            align-items: center;
+            background: rgba(103, 232, 249, 0.055);
+            border: 1px solid rgba(103, 232, 249, 0.18);
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            margin: -0.25rem 0 0.95rem;
+            padding: 0.55rem 0.65rem;
+        }
+
+        .sidebar-mini-status span {
+            color: #8ea4b8 !important;
+            font-size: 0.68rem;
+            font-weight: 800;
+        }
+
+        .sidebar-mini-status strong {
+            color: #dffcff;
+            font-size: 0.78rem;
+            font-weight: 850;
+        }
+
+        .api-status {
+            border-radius: 8px;
+            line-height: 1.58;
+            margin-top: 0.85rem;
+            padding: 0.8rem 0.85rem;
+            overflow-wrap: anywhere;
+        }
+
+        .api-status-title {
+            color: #ffffff;
+            font-size: 0.86rem;
+            font-weight: 850;
+            margin-bottom: 0.24rem;
+        }
+
+        .api-status-copy {
+            color: #cbd5e1;
+            font-size: 0.82rem;
+        }
+
+        .api-status-success {
+            background: rgba(20, 83, 45, 0.34);
+            border: 1px solid rgba(74, 222, 128, 0.36);
+        }
+
+        .api-status-error {
+            background: rgba(127, 29, 29, 0.26);
+            border: 1px solid rgba(248, 113, 113, 0.30);
+        }
+
         .subtitle {
             color: #b8b8b8;
             font-size: 1.02rem;
@@ -77,16 +168,32 @@ def inject_css() -> None:
 
         .hero-shell {
             background:
-                linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.015)),
-                #141414;
-            border: 1px solid rgba(255, 255, 255, 0.18);
+                linear-gradient(135deg, rgba(103, 232, 249, 0.12), rgba(124, 247, 202, 0.035)),
+                linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+                #101722;
+            background-size: auto, 26px 26px, 26px 26px, auto;
+            border: 1px solid rgba(103, 232, 249, 0.25);
             border-radius: 8px;
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
             padding: 1.35rem 1.45rem 1.1rem;
             margin-bottom: 1.15rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .hero-shell::after {
+            background: linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.45), transparent);
+            content: "";
+            height: 1px;
+            left: 0;
+            position: absolute;
+            right: 0;
+            top: 0;
         }
 
         .eyebrow {
-            color: #8ab4ff;
+            color: #67e8f9;
             font-size: 0.78rem;
             font-weight: 800;
             letter-spacing: 0;
@@ -109,8 +216,8 @@ def inject_css() -> None:
         }
 
         .hero-stat {
-            background: rgba(255, 255, 255, 0.035);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(3, 10, 18, 0.48);
+            border: 1px solid rgba(103, 232, 249, 0.18);
             border-radius: 8px;
             padding: 0.75rem 0.85rem;
             min-height: 4.25rem;
@@ -141,7 +248,7 @@ def inject_css() -> None:
         }
 
         .section-title::before {
-            background: #8ab4ff;
+            background: #67e8f9;
             border-radius: 999px;
             content: "";
             display: inline-block;
@@ -301,9 +408,9 @@ def inject_css() -> None:
 
         .empty-state {
             background:
-                linear-gradient(135deg, rgba(138, 180, 255, 0.08), rgba(255, 255, 255, 0.015)),
-                #1a1a1a;
-            border: 1px solid rgba(255, 255, 255, 0.18);
+                linear-gradient(135deg, rgba(103, 232, 249, 0.08), rgba(124, 247, 202, 0.025)),
+                #101722;
+            border: 1px solid rgba(103, 232, 249, 0.18);
             border-radius: 8px;
             min-height: 210px;
             padding: 1.15rem;
@@ -311,7 +418,7 @@ def inject_css() -> None:
         }
 
         .empty-kicker {
-            color: #8ab4ff;
+            color: #67e8f9;
             font-size: 0.78rem;
             font-weight: 800;
             margin-bottom: 0.35rem;
@@ -338,18 +445,33 @@ def inject_css() -> None:
         }
 
         div.stButton > button {
-            background: #f7f7f7;
-            color: #0f0f0f;
-            border: 1px solid #f7f7f7;
+            background: rgba(10, 20, 32, 0.96) !important;
+            color: #e6fbff !important;
+            border: 1px solid rgba(103, 232, 249, 0.36) !important;
             border-radius: 6px;
-            font-weight: 700;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            font-weight: 800;
             min-height: 2.6rem;
         }
 
+        div.stButton > button * {
+            color: inherit !important;
+        }
+
         div.stButton > button:hover {
-            background: #ffffff;
-            color: #0f0f0f;
-            border-color: #ffffff;
+            background: rgba(17, 34, 52, 0.98) !important;
+            color: #ffffff !important;
+            border-color: rgba(103, 232, 249, 0.74) !important;
+        }
+
+        div.stButton > button[kind="primary"] {
+            background: linear-gradient(135deg, #67e8f9, #7cf7ca) !important;
+            border-color: rgba(124, 247, 202, 0.78) !important;
+            color: #031015 !important;
+        }
+
+        div.stButton > button[kind="primary"] * {
+            color: #031015 !important;
         }
 
         textarea, input {
@@ -357,53 +479,69 @@ def inject_css() -> None:
         }
 
         [data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"] {
-            background: #151515 !important;
-            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            background: rgba(8, 15, 26, 0.96) !important;
+            border: 1px solid rgba(103, 232, 249, 0.22) !important;
             border-radius: 6px;
+        }
+
+        [data-testid="stSidebar"] input,
+        [data-testid="stSidebar"] textarea {
+            background-color: transparent !important;
+            color: #effcff !important;
+            -webkit-text-fill-color: #effcff !important;
+            caret-color: #67e8f9 !important;
+            opacity: 1 !important;
         }
 
         [data-baseweb="input"] input,
         [data-baseweb="textarea"] textarea {
-            color: #f7f7f7 !important;
-            -webkit-text-fill-color: #f7f7f7 !important;
+            color: #effcff !important;
+            -webkit-text-fill-color: #effcff !important;
+            opacity: 1 !important;
+        }
+
+        [data-baseweb="input"] input:disabled {
+            color: #effcff !important;
+            -webkit-text-fill-color: #effcff !important;
+            opacity: 1 !important;
         }
 
         [data-baseweb="input"] input::placeholder,
         [data-baseweb="textarea"] textarea::placeholder {
-            color: #7f7f7f !important;
-            -webkit-text-fill-color: #7f7f7f !important;
+            color: #8ea4b8 !important;
+            -webkit-text-fill-color: #8ea4b8 !important;
         }
 
         [data-baseweb="select"] > div {
-            background: #151515 !important;
-            color: #f7f7f7 !important;
+            background: rgba(8, 15, 26, 0.96) !important;
+            color: #effcff !important;
         }
 
         [data-baseweb="select"] svg,
         [data-baseweb="input"] svg {
-            color: #d8d8d8 !important;
-            fill: #d8d8d8 !important;
+            color: #dffcff !important;
+            fill: #dffcff !important;
         }
 
         [data-baseweb="tag"] {
-            background: #242424 !important;
-            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            background: rgba(103, 232, 249, 0.10) !important;
+            border: 1px solid rgba(103, 232, 249, 0.25) !important;
             border-radius: 6px !important;
-            color: #f7f7f7 !important;
+            color: #effcff !important;
             margin: 0.12rem !important;
         }
 
         [data-baseweb="tag"] span {
-            color: #f7f7f7 !important;
+            color: #effcff !important;
         }
 
         [data-baseweb="tag"] svg {
-            fill: #cfcfcf !important;
+            fill: #dffcff !important;
         }
 
         [data-testid="stSidebar"] label p {
-            color: #f0f0f0;
-            font-weight: 700;
+            color: #f5fbff !important;
+            font-weight: 850;
         }
 
         [data-testid="stSidebar"] small,
@@ -523,7 +661,16 @@ env_file_values = dotenv_values(".env")
 env_model = env_file_values.get("OPENAI_MODEL") or DEFAULT_MODEL
 
 with st.sidebar:
-    st.header("追踪设置")
+    st.markdown(
+        """
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-kicker">SIGNAL CONFIG</div>
+            <div class="sidebar-brand-title">追踪设置</div>
+            <div class="sidebar-brand-copy">选择公司、验证 API，然后生成本周产品情报。</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     api_key_input = st.text_input(
         "OpenAI API Key",
         value="",
@@ -531,8 +678,16 @@ with st.sidebar:
         placeholder="sk-...",
         help="优先使用这里输入的 key；留空时读取 .env 里的 OPENAI_API_KEY。",
     )
-    if env_api_key and not api_key_input:
-        st.caption("已检测到 .env 中的 OPENAI_API_KEY")
+    key_source = "手动输入" if api_key_input.strip() else (".env" if env_api_key else "未设置")
+    st.markdown(
+        f"""
+        <div class="sidebar-mini-status">
+            <span>KEY SOURCE</span>
+            <strong>{html.escape(key_source)}</strong>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     selected_defaults = st.multiselect(
         "AI 公司",
@@ -571,10 +726,21 @@ if test_api_clicked:
 api_test_result = st.session_state.get("api_test_result")
 if api_test_result:
     with st.sidebar:
-        if api_test_result.get("ok"):
-            st.success(api_test_result.get("message", "API 连接成功。"))
-        else:
-            st.error(api_test_result.get("message", "API 连接失败。"))
+        status_class = "api-status-success" if api_test_result.get("ok") else "api-status-error"
+        status_title = "API 连接正常" if api_test_result.get("ok") else "API 连接失败"
+        raw_status_message = api_test_result.get("message", "API 连接失败。")
+        if not api_test_result.get("ok"):
+            raw_status_message = format_api_error_message(raw_status_message)
+        status_message = html.escape(raw_status_message)
+        st.markdown(
+            f"""
+            <div class="api-status {status_class}">
+                <div class="api-status-title">{status_title}</div>
+                <div class="api-status-copy">{status_message}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 st.markdown(
     f"""
@@ -617,7 +783,7 @@ if generate_clicked:
                 )
             except Exception as exc:
                 st.session_state.pop("report", None)
-                st.error(str(exc))
+                st.error(format_api_error_message(exc))
 
 report = st.session_state.get("report")
 

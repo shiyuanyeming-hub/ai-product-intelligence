@@ -159,10 +159,11 @@ def test_api_connection(
         )
         output_text = _extract_output_text(response).strip()
     except Exception as exc:
+        friendly_message = _friendly_api_error_message(exc)
         return {
             "ok": False,
             "model": model,
-            "message": f"API 连接失败：{exc}",
+            "message": friendly_message,
             "error": str(exc),
         }
 
@@ -179,6 +180,40 @@ def test_api_connection(
         "message": f"API 连接成功，模型 {model} 可用。",
         "output_text": output_text,
     }
+
+
+def format_api_error_message(error: Any) -> str:
+    raw_error = str(error)
+    friendly_prefixes = (
+        "API Key 无效",
+        "模型不可用",
+        "请求过于频繁",
+        "账号额度不足",
+        "请先输入",
+        "请先安装",
+    )
+    if raw_error.startswith(friendly_prefixes):
+        return raw_error
+
+    lowered = raw_error.lower()
+
+    if "invalidapikey" in lowered or "invalid api-key" in lowered or "401" in lowered:
+        return "API Key 无效：请检查是否复制完整、是否使用 OpenAI Platform 的 API Key；如果刚改过 .env，请重启应用后再试。"
+
+    if "model_not_found" in lowered or "does not exist" in lowered:
+        return "模型不可用：请检查模型名称是否正确，或换成你账号有权限使用的模型。"
+
+    if "rate_limit" in lowered or "429" in lowered:
+        return "请求过于频繁或额度不足：请稍后重试，或检查账号额度与限速。"
+
+    if "insufficient_quota" in lowered or "quota" in lowered:
+        return "账号额度不足：请检查 OpenAI 账户余额、账单状态或项目额度。"
+
+    return f"API 连接失败：{raw_error}"
+
+
+def _friendly_api_error_message(exc: Exception) -> str:
+    return format_api_error_message(exc)
 
 
 def _create_response(
