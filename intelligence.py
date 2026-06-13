@@ -132,6 +132,7 @@ def test_api_connection(
     client: Any | None = None,
 ) -> dict[str, Any]:
     """Run a tiny API request to verify the key and model without web search."""
+    api_key = (api_key or "").strip()
     if not api_key:
         return {
             "ok": False,
@@ -179,6 +180,19 @@ def test_api_connection(
         "model": model,
         "message": f"API 连接成功，模型 {model} 可用。",
         "output_text": output_text,
+    }
+
+
+def describe_api_key(api_key: str) -> dict[str, Any]:
+    """Return safe API key metadata for UI diagnostics."""
+    cleaned = (api_key or "").strip()
+    return {
+        "has_key": bool(cleaned),
+        "length": len(cleaned),
+        "starts_with_sk": cleaned.startswith("sk-"),
+        "starts_with_sk_proj": cleaned.startswith("sk-proj-"),
+        "has_whitespace": any(character.isspace() for character in cleaned),
+        "last4": cleaned[-4:] if cleaned else "",
     }
 
 

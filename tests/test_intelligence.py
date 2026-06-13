@@ -2,6 +2,7 @@ import unittest
 
 from intelligence import (
     build_prompt,
+    describe_api_key,
     format_api_error_message,
     format_markdown_briefing,
     normalize_report,
@@ -167,6 +168,17 @@ class IntelligenceHelpersTest(unittest.TestCase):
         message = "API Key 无效：请检查是否复制完整。"
 
         self.assertEqual(format_api_error_message(message), message)
+
+    def test_describe_api_key_returns_safe_metadata(self):
+        description = describe_api_key(" sk-proj-example-secret-1234 ")
+
+        self.assertTrue(description["has_key"])
+        self.assertEqual(description["length"], len("sk-proj-example-secret-1234"))
+        self.assertTrue(description["starts_with_sk"])
+        self.assertTrue(description["starts_with_sk_proj"])
+        self.assertFalse(description["has_whitespace"])
+        self.assertEqual(description["last4"], "1234")
+        self.assertNotIn("example-secret", str(description))
 
 
 if __name__ == "__main__":

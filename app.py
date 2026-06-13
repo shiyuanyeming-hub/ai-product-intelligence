@@ -2,23 +2,21 @@ from __future__ import annotations
 
 import html
 import json
-import os
 
 import streamlit as st
 import streamlit.components.v1 as components
-from dotenv import dotenv_values, load_dotenv
+from dotenv import dotenv_values
 
 from intelligence import (
     DEFAULT_COMPANIES,
     DEFAULT_MODEL,
+    describe_api_key,
     format_api_error_message,
     format_markdown_briefing,
     generate_intelligence,
     test_api_connection,
 )
 
-
-load_dotenv()
 
 st.set_page_config(
     page_title="AI 产品情报站",
@@ -125,6 +123,22 @@ def inject_css() -> None:
         .sidebar-mini-status strong {
             color: #dffcff;
             font-size: 0.78rem;
+            font-weight: 850;
+        }
+
+        .key-fingerprint {
+            background: rgba(255, 255, 255, 0.028);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: 8px;
+            color: #8ea4b8;
+            font-size: 0.76rem;
+            line-height: 1.55;
+            margin: -0.55rem 0 0.95rem;
+            padding: 0.55rem 0.65rem;
+        }
+
+        .key-fingerprint strong {
+            color: #dffcff;
             font-weight: 850;
         }
 
@@ -656,8 +670,8 @@ def render_copy_widget(markdown_text: str) -> None:
 
 inject_css()
 
-env_api_key = os.getenv("OPENAI_API_KEY", "")
 env_file_values = dotenv_values(".env")
+env_api_key = (env_file_values.get("OPENAI_API_KEY") or "").strip()
 env_model = env_file_values.get("OPENAI_MODEL") or DEFAULT_MODEL
 
 with st.sidebar:
@@ -678,7 +692,7 @@ with st.sidebar:
         placeholder="sk-...",
         help="优先使用这里输入的 key；留空时读取 .env 里的 OPENAI_API_KEY。",
     )
-    key_source = "手动输入" if api_key_input.strip() else (".env" if env_api_key else "未设置")
+    key_source = "手动输入" if api_key_input.strip() else (".env 文件" if env_api_key else "未设置")
     st.markdown(
         f"""
         <div class="sidebar-mini-status">
@@ -714,6 +728,32 @@ selected_companies = selected_defaults + parse_custom_companies(custom_companies
 selected_companies = list(dict.fromkeys(selected_companies))
 api_key = api_key_input.strip() or env_api_key
 active_model = model.strip() or DEFAULT_MODEL
+key_description = describe_api_key(api_key)
+
+with st.sidebar:
+    if key_description["has_key"]:
+        prefix_status = "格式像 OpenAI key" if key_description["starts_with_sk"] else "格式不像 sk- 开头"
+        whitespace_status = "含空白字符" if key_description["has_whitespace"] else "无空白字符"
+        st.markdown(
+            f"""
+            <div class="key-fingerprint">
+                <strong>Key 指纹</strong><br>
+                长度 {key_description["length"]} · 末 4 位 {html.escape(key_description["last4"])}<br>
+                {html.escape(prefix_status)} · {html.escape(whitespace_status)}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div class="key-fingerprint">
+                <strong>Key 指纹</strong><br>
+                当前没有可用 API Key
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 if test_api_clicked:
     with st.sidebar:
